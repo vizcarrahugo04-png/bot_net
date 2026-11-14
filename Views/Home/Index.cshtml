@@ -1,0 +1,73 @@
+﻿@model LoginViewModel
+@{
+    ViewData["Title"] = "Acceso";
+}
+
+<style>
+    .login-page {
+        min-height: 78vh;
+        background: radial-gradient(circle at top right, #dbeafe 0, transparent 34%),
+                    linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    }
+
+    .login-card {
+        max-width: 480px;
+        border-radius: 1.5rem;
+    }
+
+    .login-brand {
+        width: 3.5rem;
+        height: 3.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 1rem;
+        background: linear-gradient(135deg, #2563eb, #4f46e5);
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: 700;
+    }
+</style>
+
+<main class="login-page d-flex align-items-center py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12">
+                <section class="card login-card border-0 shadow mx-auto overflow-hidden">
+                    <div class="card-body p-4 p-md-5">
+                        <div class="text-center mb-4">
+                            <span class="login-brand mb-3" aria-hidden="true">B</span>
+                            <h1 class="h3 mb-2">Acceso al servicio</h1>
+                            <p class="text-secondary mb-0">Verifica tu membresía para continuar.</p>
+                        </div>
+
+                        @if (ViewBag.Msg is string message && !string.IsNullOrWhiteSpace(message))
+                        {
+                            <div class="alert alert-danger rounded-3" role="alert">@message</div>
+                        }
+
+                        <form asp-controller="Home" asp-action="Verificar" method="post">
+                            @Html.AntiForgeryToken()
+                            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                            <label for="celular" class="form-label fw-semibold">Número de celular</label>
+                            <div class="input-group input-group-lg mb-2">
+                                <span class="input-group-text bg-light" aria-hidden="true">＋</span>
+                                <input type="text" name="celular" id="celular" class="form-control" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="51987654321" value="@Model?.Celular" required />
+                            </div>
+                            <div class="form-text mb-3">Introduce entre 9 y 15 dígitos.</div>
+                            <span asp-validation-for="Celular" class="text-danger d-block"></span>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 rounded-3 mt-2">Continuar</button>
+                        </form>
+                    </div>
+                    <div class="card-footer bg-light border-0 text-center small text-secondary py-3">
+                        Acceso seguro para clientes autorizados
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

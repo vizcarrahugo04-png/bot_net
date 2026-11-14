@@ -1,0 +1,49 @@
+@model ConsultaCorreoViewModel
+@{
+    ViewData["Title"] = "Consultar notificación";
+}
+
+<main class="service-page py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <section class="service-card card border-0 shadow-sm">
+                <div class="card-body p-4 p-md-5">
+                    <div class="d-flex align-items-start gap-3 mb-4">
+                        <div class="service-icon bg-primary-subtle text-primary" aria-hidden="true">✉</div>
+                        <div>
+                            <span class="eyebrow text-primary">Centro de soporte</span>
+                            <h1 class="h2 mb-2">Consultar notificación</h1>
+                            <p class="text-secondary mb-0">Busca el último mensaje disponible en la bandeja autorizada.</p>
+                        </div>
+                    </div>
+
+                    @if (ViewData["Mensaje"] is string mensaje)
+                    {
+                        <div class="alert alert-info d-flex gap-2 align-items-center" role="alert">
+                            <span aria-hidden="true">ⓘ</span>
+                            <span>@mensaje</span>
+                        </div>
+                    }
+
+                    <form action="/Consultar" method="post" class="mt-4">
+                        @Html.AntiForgeryToken()
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                        <div class="mb-3">
+                            <label asp-for="Correo" class="form-label fw-semibold">Correo asociado</label>
+                            <input asp-for="Correo" class="form-control form-control-lg" autocomplete="email" placeholder="usuario@dominio.com" />
+                            <div class="form-text">Usa el correo autorizado para realizar la búsqueda.</div>
+                            <span asp-validation-for="Correo" class="text-danger"></span>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg w-100">
+                            <span aria-hidden="true">⌕</span> Buscar notificación
+                        </button>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

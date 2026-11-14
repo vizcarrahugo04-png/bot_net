@@ -1,0 +1,91 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+.service-page {
+  background: linear-gradient(135deg, #f8fbff 0%, #f5f7fb 100%);
+  border-radius: 1.25rem;
+}
+
+.service-card,
+.service-page .card {
+  border-radius: 1.25rem;
+}
+
+.service-icon {
+  align-items: center;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  flex: 0 0 3rem;
+  font-size: 1.5rem;
+  height: 3rem;
+  justify-content: center;
+  width: 3rem;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.35rem;
+  text-transform: uppercase;
+}
+
+.result-header {
+  background: linear-gradient(135deg, #f0fff6 0%, #ffffff 100%);
+}
+
+.status-badge {
+  font-size: 0.85rem;
+  padding: 0.6rem 0.85rem;
+}
+
+.code-panel {
+  background-color: #f8faff;
+  border: 1px solid #dfe7f3;
+}
+
+.notification-content {
+  background-color: #ffffff;
+  border: 1px solid #e8edf5;
+  border-radius: 0.75rem;
+  min-height: 7rem;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+}
+
+@media (max-width: 575.98px) {
+  .service-page {
+    margin-inline: -0.75rem;
+    border-radius: 0;
+  }
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+  color: var(--bs-secondary-color);
+  text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+  text-align: start;
+}

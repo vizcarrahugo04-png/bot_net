@@ -1,0 +1,6 @@
+@{ ViewData["Title"] = "Suscripción no disponible"; }
+<div class="alert alert-warning">
+    <h1>Suscripción no disponible</h1>
+    <p>@(ViewBag.Msg ?? "La membresía no permite el acceso.")</p>
+    <a asp-action="Index" class="btn btn-outline-primary">Volver</a>
+</div>

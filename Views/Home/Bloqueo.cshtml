@@ -1,0 +1,6 @@
+@{ ViewData["Title"] = "Acceso bloqueado"; }
+<div class="alert alert-danger">
+    <h1>Acceso bloqueado</h1>
+    <p>@(ViewBag.Msg ?? "El acceso no está autorizado para el número indicado.")</p>
+    <a asp-action="Index" class="btn btn-outline-danger">Volver</a>
+</div>

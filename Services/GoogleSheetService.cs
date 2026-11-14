@@ -1,0 +1,243 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.Extensions.Options;
+
+namespace bot_net.Services;
+
+public sealed class GoogleSheetOptions
+{
+    public const string SectionName = "GoogleSheet";
+    public string CsvUrl { get; set; } = string.Empty;
+}
+
+public sealed record ClienteSheetRow(string Celular, DateTime Corte);
+
+public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleSheetOptions> options)
+{
+    private const int DiasAvisoProximo = 3;
+    private readonly GoogleSheetOptions settings = options.Value;
+
+    public static string NormalizarCelular(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return string.Empty;
+        }
+
+        var limpio = valor.Trim();
+        if (limpio.EndsWith(".0", StringComparison.Ordinal))
+        {
+            limpio = limpio[..^2];
+        }
+
+        return new string(limpio.Where(char.IsDigit).ToArray());
+    }
+
+    public async Task<IReadOnlyList<ClienteSheetRow>> LeerClientesAsync()
+    {
+        if (string.IsNullOrWhiteSpace(settings.CsvUrl))
+        {
+            throw new InvalidOperationException("No se configuró la URL CSV de Google Sheets.");
+        }
+
+        var csv = await httpClient.GetStringAsync(settings.CsvUrl);
+        var rows = ParseCsv(csv);
+        var headerRowIndex = FindHeaderRow(rows);
+        if (headerRowIndex < 0)
+        {
+            var inspectedRows = string.Join(" | ", rows.Take(10).Select((row, index) =>
+                $"fila {index + 1}: {string.Join("; ", row.Select(NormalizeHeader))}"));
+            throw new InvalidOperationException(
+                $"No se encontró una fila de encabezados con 'celular' y 'CORTE'. Filas inspeccionadas: {inspectedRows}");
+        }
+
+        var rawHeaders = rows[headerRowIndex];
+        var headers = rawHeaders.Select(NormalizeHeader).ToArray();
+        var celularIndex = FindColumn(headers, "celular");
+        var corteIndex = FindColumn(headers, "corte");
+        if (celularIndex < 0 || corteIndex < 0)
+        {
+            var detectedHeaders = string.Join(", ", rawHeaders.Select((header, index) =>
+                $"[{index}] '{header}' -> '{headers[index]}'"));
+            throw new InvalidOperationException(
+                $"No se encontraron las columnas 'celular' y 'CORTE' en la fila {headerRowIndex + 1}. " +
+                $"Encabezados detectados: {detectedHeaders}");
+        }
+
+        var clientes = new List<ClienteSheetRow>();
+        foreach (var row in rows.Skip(headerRowIndex + 1))
+        {
+            if (celularIndex >= row.Count || corteIndex >= row.Count)
+            {
+                continue;
+            }
+
+            var celular = NormalizarCelular(row[celularIndex]);
+            if (celular.Length is < 9 or > 15 || !TryParseDate(row[corteIndex], out var corte))
+            {
+                continue;
+            }
+
+            clientes.Add(new ClienteSheetRow(celular, corte.Date));
+        }
+
+        return clientes;
+    }
+
+    public async Task<Dictionary<string, object>> VerificarClienteAsync(string celular)
+    {
+        var celularNormalizado = NormalizarCelular(celular);
+        if (celularNormalizado.Length is < 9 or > 15)
+        {
+            return Resultado("denegado", "El número de celular no tiene un formato válido.", celularNormalizado);
+        }
+
+        try
+        {
+            var clientes = await LeerClientesAsync();
+            var cliente = clientes.FirstOrDefault(item => item.Celular == celularNormalizado);
+            if (cliente is null)
+            {
+                return Resultado("denegado", "No se encontró una membresía asociada al celular indicado.", celularNormalizado);
+            }
+
+            var diasRestantes = (cliente.Corte - DateTime.Now.Date).Days;
+            var status = diasRestantes < 0
+                ? "vencido"
+                : diasRestantes == 0
+                    ? "aviso_hoy"
+                    : diasRestantes <= DiasAvisoProximo
+                        ? "aviso_proximo"
+                        : "ok";
+            var mensaje = status switch
+            {
+                "ok" => "Membresía activa.",
+                "aviso_hoy" => "La membresía vence hoy. El acceso queda bloqueado.",
+                "aviso_proximo" => $"La membresía vence en {diasRestantes} día(s). El acceso queda bloqueado.",
+                _ => "La membresía está vencida."
+            };
+
+            var resultado = Resultado(status, mensaje, celularNormalizado);
+            resultado["fecha_vencimiento"] = cliente.Corte;
+            return resultado;
+        }
+        catch (HttpRequestException)
+        {
+            return Resultado("error", "No fue posible descargar el CSV de Google Sheets.", celularNormalizado);
+        }
+        catch (FormatException)
+        {
+            return Resultado("error", "El contenido del CSV no tiene un formato válido.", celularNormalizado);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Resultado("error", exception.Message, celularNormalizado);
+        }
+    }
+
+    private static Dictionary<string, object> Resultado(string status, string msg, string celular)
+        => new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["status"] = status,
+            ["msg"] = msg,
+            ["celular"] = celular
+        };
+
+    private static int FindColumn(IReadOnlyList<string> headers, params string[] names)
+    {
+        for (var index = 0; index < headers.Count; index++)
+        {
+            if (names.Contains(headers[index], StringComparer.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindHeaderRow(IReadOnlyList<List<string>> rows)
+    {
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            var normalizedHeaders = rows[rowIndex].Select(NormalizeHeader).ToArray();
+            var hasPhoneColumn = FindColumn(normalizedHeaders, "celular") >= 0;
+            var hasExpirationColumn = FindColumn(normalizedHeaders, "corte") >= 0;
+
+            if (hasPhoneColumn && hasExpirationColumn)
+            {
+                return rowIndex;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string NormalizeHeader(string value)
+        => new string(value.Trim().Trim('\uFEFF').Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+    private static bool TryParseDate(string value, out DateTime date)
+    {
+        var formats = new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "MM/dd/yyyy", "M/d/yyyy" };
+        return DateTime.TryParseExact(value.Trim(), formats, CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out date)
+            || DateTime.TryParse(value.Trim(), CultureInfo.CurrentCulture, DateTimeStyles.None, out date);
+    }
+
+    private static List<List<string>> ParseCsv(string csv)
+    {
+        var rows = new List<List<string>>();
+        var row = new List<string>();
+        var field = new StringBuilder();
+        var quoted = false;
+
+        for (var index = 0; index < csv.Length; index++)
+        {
+            var character = csv[index];
+            if (character == '"')
+            {
+                if (quoted && index + 1 < csv.Length && csv[index + 1] == '"')
+                {
+                    field.Append('"');
+                    index++;
+                }
+                else
+                {
+                    quoted = !quoted;
+                }
+            }
+            else if (character == ',' && !quoted)
+            {
+                row.Add(field.ToString());
+                field.Clear();
+            }
+            else if ((character == '\n' || character == '\r') && !quoted)
+            {
+                if (character == '\r' && index + 1 < csv.Length && csv[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                row.Add(field.ToString());
+                field.Clear();
+                if (row.Any(value => !string.IsNullOrWhiteSpace(value)))
+                {
+                    rows.Add(row);
+                }
+                row = new List<string>();
+            }
+            else
+            {
+                field.Append(character);
+            }
+        }
+
+        if (field.Length > 0 || row.Count > 0)
+        {
+            row.Add(field.ToString());
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+}

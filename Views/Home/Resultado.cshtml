@@ -1,0 +1,158 @@
+@model ResultadoViewModel
+@{
+    ViewData["Title"] = "Resumen de la suscripción";
+    var estadoActivo = string.Equals(Model.EstadoSuscripcion, "Activa", StringComparison.OrdinalIgnoreCase);
+    var estadoClase = estadoActivo ? "text-bg-success" : "text-bg-warning";
+}
+
+<style>
+    .result-page {
+        min-height: 70vh;
+        background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    }
+
+    .result-card {
+        border-radius: 1.25rem;
+    }
+
+    .result-header {
+        background: linear-gradient(135deg, #111827, #1e3a8a);
+        color: #fff;
+    }
+
+    .info-card {
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        border-radius: .9rem;
+    }
+
+    .summary-box {
+        white-space: pre-line;
+        line-height: 1.65;
+        max-height: 18rem;
+        overflow-y: auto;
+    }
+
+    .email-body {
+        max-width: 100%;
+        max-height: 42rem;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 1rem;
+        padding: 1rem;
+    }
+
+    .email-body img {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .reference-value {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        word-break: break-word;
+    }
+
+    .reference-card {
+        background: #eef2ff;
+        border: 1px solid #c7d2fe;
+        border-radius: 1rem;
+    }
+
+    .reference-card .reference-value {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #1e3a8a;
+        text-align: center;
+    }
+</style>
+
+<main class="result-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-xl-9">
+                <section class="card result-card border-0 shadow-lg overflow-hidden">
+                    <header class="result-header p-4 p-md-5">
+                        <div class="d-flex flex-column flex-sm-row justify-content-between gap-3">
+                            <div>
+                                <p class="text-uppercase small fw-semibold opacity-75 mb-2">Resumen del servicio</p>
+                                <h1 class="h2 mb-2">Consulta completada</h1>
+                                <p class="mb-0 opacity-75">Información general de la suscripción y la notificación recibida.</p>
+                            </div>
+                            <span class="badge rounded-pill @estadoClase align-self-start px-3 py-2">
+                                @Model.EstadoSuscripcion
+                            </span>
+                        </div>
+                    </header>
+
+                    <div class="card-body p-4 p-md-5">
+                        <div class="row g-3 mb-4">
+                            <div class="col-12 col-md-6">
+                                <div class="info-card p-3 h-100">
+                                    <div class="small text-secondary">Celular consultado</div>
+                                    <div class="fw-semibold">@Model.Celular</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="info-card p-3 h-100">
+                                    <div class="small text-secondary">Fecha de corte</div>
+                                    <div class="fw-semibold">
+                                        @(Model.FechaCorte?.ToString("dd/MM/yyyy") ?? "No disponible")
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="border-top pt-4">
+                            <h2 class="h5">Notificación de servicio</h2>
+                            <p class="fw-semibold mb-1">@Model.Asunto</p>
+                            @if (Model.Recibido is not null)
+                            {
+                                <p class="small text-secondary mb-3">
+                                    Recibida el @Model.Recibido.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </p>
+                            }
+                            <div class="email-body mb-4" aria-label="Contenido de la notificación">
+                                @Html.Raw(Model.HtmlBody)
+                            </div>
+                        </div>
+
+                        <div class="reference-card p-3 p-md-4 text-center">
+                            <label for="supportReference" class="form-label text-uppercase small fw-semibold text-primary mb-2">Referencia de soporte</label>
+                            <div class="input-group">
+                                <input id="supportReference" class="form-control reference-value" value="@Model.Referencia" readonly />
+                                <button type="button" class="btn btn-primary" id="copyReferenceButton">Copiar</button>
+                            </div>
+                            <div id="copyFeedback" class="small text-success mt-2" role="status" aria-live="polite"></div>
+                        </div>
+
+                        <div class="d-flex flex-column flex-sm-row gap-2 mt-4">
+                            <a asp-action="VerCodigo" class="btn btn-primary flex-grow-1">Nueva consulta</a>
+                            <a asp-action="Index" class="btn btn-outline-secondary">Volver al inicio</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        document.getElementById('copyReferenceButton')?.addEventListener('click', async () => {
+            const reference = document.getElementById('supportReference');
+            const feedback = document.getElementById('copyFeedback');
+            if (!reference || !feedback) return;
+
+            try {
+                await navigator.clipboard.writeText(reference.value);
+                feedback.textContent = 'Referencia copiada.';
+            } catch {
+                reference.select();
+                document.execCommand('copy');
+                feedback.textContent = 'Referencia copiada.';
+            }
+        });
+    </script>
+}

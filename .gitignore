@@ -1,0 +1,7 @@
+.vs/
+bin/
+obj/
+secrets/credentials.json
+secrets/token.json
+*.user
+*.suo
