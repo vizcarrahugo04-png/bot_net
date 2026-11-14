@@ -52,9 +52,9 @@
                             <label for="celular" class="form-label fw-semibold">Número de celular</label>
                             <div class="input-group input-group-lg mb-2">
                                 <span class="input-group-text bg-light" aria-hidden="true">＋</span>
-                                <input type="text" name="celular" id="celular" class="form-control" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="51987654321" value="@Model?.Celular" required />
+                                <input type="text" name="celular" id="celular" class="form-control" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="987654321" value="@Model?.Celular" required />
                             </div>
-                            <div class="form-text mb-3">Introduce entre 9 y 15 dígitos.</div>
+                            <div class="form-text mb-3">Introduce el numero que compraste la cuenta.</div>
                             <span asp-validation-for="Celular" class="text-danger d-block"></span>
                             <button type="submit" class="btn btn-primary btn-lg w-100 rounded-3 mt-2">Continuar</button>
                         </form>
