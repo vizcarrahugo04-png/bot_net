@@ -14,11 +14,12 @@ builder.Services.AddSession(options =>
 });
 
 builder.Services.AddDbContext<bot_net.Data.ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.ConnectionStrings.DefaultConnection)); // O GetConnectionString("DefaultConnection")
 
 builder.Services.Configure<bot_net.Services.GmailOptions>(
     builder.Configuration.GetSection(bot_net.Services.GmailOptions.SectionName));
 builder.Services.AddScoped<bot_net.Services.IGmailService, bot_net.Services.GmailService>();
+
 builder.Services.Configure<GoogleSheetOptions>(builder.Configuration.GetSection(GoogleSheetOptions.SectionName));
 builder.Services.AddHttpClient<GoogleSheetService>();
 
@@ -32,10 +33,8 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 app.UseRouting();
-
 app.UseSession();
 app.UseAuthorization();
-
 app.MapStaticAssets();
 
 app.MapControllerRoute(
@@ -43,5 +42,6 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-
-app.Run();
+// Configuración correcta del puerto para Railway
+var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
+app.Run($"http://0.0.0.0:{port}");
