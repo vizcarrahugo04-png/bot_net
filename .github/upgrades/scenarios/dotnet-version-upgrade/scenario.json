@@ -1,0 +1,14 @@
+{
+  "scenarioId": "dotnet-version-upgrade",
+  "operationId": "575cfb40-0977-42c5-a5ce-38e90ff280f7",
+  "description": "Upgrade .NET projects to newer .NET versions, including guidance on current release status, support lifecycle (LTS/STS), and recommended upgrade targets.",
+  "startTime": "2026-11-14T01:27:00.0364548Z",
+  "lastUpdateTime": "2026-11-14T01:34:13.6472873Z",
+  "properties": {
+    "UpgradeTargetFramework": "net9.0",
+    "taskStates": {
+      "01-railway-net9-postgresql": "Completed"
+    }
+  },
+  "folderPath": ""
+}
