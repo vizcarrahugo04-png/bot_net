@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp;
 using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Flows;
+using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Gmail.v1;
 using Google.Apis.Gmail.v1.Data;
 using Google.Apis.Services;
@@ -27,12 +29,14 @@ public sealed class GmailOptions
 
 public interface IGmailService
 {
-    Task<GmailNotification?> GetLatestNotificationAsync(string clientEmail, CancellationToken cancellationToken = default);
+    Task<GmailNotification?> GetLatestNotificationAsync(string clientEmail, string? filter = null, CancellationToken cancellationToken = default);
 }
 
 public sealed record GmailNotification(
     string Subject,
+    string Sender,
     DateTimeOffset? ReceivedAt,
+    string BodyText,
     string Summary,
     string SupportReference,
     string SafeHtml);
@@ -44,31 +48,17 @@ public sealed class GmailService(IOptions<GmailOptions> options, IWebHostEnviron
 
     public async Task<GmailNotification?> GetLatestNotificationAsync(
         string clientEmail,
+        string? filter = null,
         CancellationToken cancellationToken = default)
     {
-        var credentialsPath = ResolvePath(settings.CredentialsPath);
-        var tokenPath = ResolvePath(settings.TokenPath);
-        var targetEmail = settings.TargetEmail.Trim();
-
-        if (!File.Exists(credentialsPath))
-        {
-            throw new InvalidOperationException($"No se encontró el archivo de credenciales de Gmail: {credentialsPath}");
-        }
+        var targetEmail = (Environment.GetEnvironmentVariable("GMAIL_MAILBOX") ?? settings.TargetEmail).Trim();
 
         if (string.IsNullOrWhiteSpace(targetEmail))
         {
             throw new InvalidOperationException("No se configuró Gmail:TargetEmail.");
         }
 
-        Directory.CreateDirectory(tokenPath);
-
-        using var stream = new FileStream(credentialsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
-            GoogleClientSecrets.FromStream(stream).Secrets,
-            Scopes,
-            "support-mailbox",
-            cancellationToken,
-            new FileDataStore(tokenPath));
+        var credential = await CreateCredentialAsync(cancellationToken);
 
         var gmail = new GoogleGmailService(new BaseClientService.Initializer
         {
@@ -76,47 +66,86 @@ public sealed class GmailService(IOptions<GmailOptions> options, IWebHostEnviron
             ApplicationName = settings.ApplicationName
         });
 
-        var query = BuildQuery(clientEmail);
+        var query = BuildQuery(clientEmail, filter);
         var listRequest = gmail.Users.Messages.List(targetEmail);
         listRequest.Q = query;
-        listRequest.MaxResults = 1;
+        listRequest.MaxResults = 20;
         var messages = await listRequest.ExecuteAsync(cancellationToken);
-        var messageId = messages.Messages?.FirstOrDefault()?.Id;
-        if (string.IsNullOrWhiteSpace(messageId))
+        if (messages.Messages is null || messages.Messages.Count == 0)
         {
             return null;
         }
 
-        var getRequest = gmail.Users.Messages.Get(targetEmail, messageId);
-        getRequest.Format = Google.Apis.Gmail.v1.UsersResource.MessagesResource.GetRequest.FormatEnum.Full;
-        var message = await getRequest.ExecuteAsync(cancellationToken);
-        var html = ExtractHtmlBody(message.Payload) ?? ExtractPlainTextPart(message.Payload);
-        if (string.IsNullOrWhiteSpace(html))
+        var candidates = new List<Message>();
+        foreach (var messageReference in messages.Messages)
         {
-            return null;
+            var getRequest = gmail.Users.Messages.Get(targetEmail, messageReference.Id);
+            getRequest.Format = Google.Apis.Gmail.v1.UsersResource.MessagesResource.GetRequest.FormatEnum.Full;
+            candidates.Add(await getRequest.ExecuteAsync(cancellationToken));
         }
+
+        var message = candidates.OrderByDescending(item => item.InternalDate ?? 0).First();
+        var html = ExtractHtmlBody(message.Payload) ?? ExtractPlainTextPart(message.Payload);
+        var bodyText = ExtractPlainText(message.Payload) ?? StripHtml(html ?? string.Empty);
 
         var headers = message.Payload?.Headers ?? [];
         var subject = headers.FirstOrDefault(header => string.Equals(header.Name, "Subject", StringComparison.OrdinalIgnoreCase))?.Value
             ?? "Notificación de servicio";
+        var sender = headers.FirstOrDefault(header => string.Equals(header.Name, "From", StringComparison.OrdinalIgnoreCase))?.Value
+            ?? "Remitente no disponible";
         var sanitizedHtml = await SanitizeHtmlAsync(html);
-        return new GmailNotification(subject, message.InternalDate.HasValue
+        return new GmailNotification(subject, sender, message.InternalDate.HasValue
             ? DateTimeOffset.FromUnixTimeMilliseconds(message.InternalDate.Value)
             : null,
+            bodyText,
             await BuildSummaryAsync(sanitizedHtml),
             ExtractSupportReference(headers),
             sanitizedHtml);
+    }
+
+    private async Task<UserCredential> CreateCredentialAsync(CancellationToken cancellationToken)
+    {
+        var credentialsJson = Environment.GetEnvironmentVariable("GMAIL_CREDENTIALS_JSON");
+        var refreshToken = Environment.GetEnvironmentVariable("GMAIL_REFRESH_TOKEN");
+        if (!string.IsNullOrWhiteSpace(credentialsJson) && !string.IsNullOrWhiteSpace(refreshToken))
+        {
+            using var credentialsStream = new MemoryStream(Encoding.UTF8.GetBytes(credentialsJson));
+            var secrets = GoogleClientSecrets.FromStream(credentialsStream).Secrets;
+            var flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
+            {
+                ClientSecrets = secrets,
+                Scopes = Scopes,
+                DataStore = null
+            });
+            return new UserCredential(flow, "railway", new TokenResponse { RefreshToken = refreshToken });
+        }
+
+        var credentialsPath = ResolvePath(settings.CredentialsPath);
+        var tokenPath = ResolvePath(settings.TokenPath);
+        if (!File.Exists(credentialsPath))
+        {
+            throw new InvalidOperationException("Configura GMAIL_CREDENTIALS_JSON y GMAIL_REFRESH_TOKEN en Railway, o proporciona el archivo de credenciales local.");
+        }
+
+        Directory.CreateDirectory(tokenPath);
+        await using var stream = new FileStream(credentialsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return await GoogleWebAuthorizationBroker.AuthorizeAsync(
+            GoogleClientSecrets.FromStream(stream).Secrets,
+            Scopes,
+            "support-mailbox",
+            cancellationToken,
+            new FileDataStore(tokenPath));
     }
 
     private string ResolvePath(string path) => Path.IsPathRooted(path)
         ? path
         : Path.Combine(environment.ContentRootPath, path);
 
-    private string BuildQuery(string clientEmail)
+    private string BuildQuery(string clientEmail, string? filter)
     {
         var escapedEmail = EscapeQueryValue(clientEmail.Trim());
         var query = string.IsNullOrWhiteSpace(settings.SearchQuery)
-            ? $"in:anywhere newer_than:{Math.Clamp(settings.LookbackDays, 1, 365)}d \"{escapedEmail}\" (hogar OR código OR codigo OR actualizar)"
+            ? $"in:inbox newer_than:{Math.Clamp(settings.LookbackDays, 1, 365)}d (to:\"{escapedEmail}\" from:\"{escapedEmail}\")"
             : settings.SearchQuery.Replace("{clientEmail}", escapedEmail, StringComparison.OrdinalIgnoreCase);
 
         if (settings.UnreadOnly && !query.Contains("is:unread", StringComparison.OrdinalIgnoreCase))
@@ -124,13 +153,37 @@ public sealed class GmailService(IOptions<GmailOptions> options, IWebHostEnviron
             query += " is:unread";
         }
 
-        if (!string.IsNullOrWhiteSpace(settings.SubjectFilter)
-            && !query.Contains("subject:", StringComparison.OrdinalIgnoreCase))
+        var optionalFilter = string.IsNullOrWhiteSpace(filter) ? settings.SubjectFilter : filter;
+        if (!string.IsNullOrWhiteSpace(optionalFilter))
         {
-            query += $" subject:\"{EscapeQueryValue(settings.SubjectFilter.Trim())}\"";
+            var escapedFilter = EscapeQueryValue(optionalFilter.Trim());
+            query += optionalFilter.Contains('@', StringComparison.Ordinal)
+                ? $" (from:\"{escapedFilter}\" to:\"{escapedFilter}\")"
+                : $" subject:\"{escapedFilter}\"";
         }
 
         return query;
+    }
+
+    private static string? ExtractPlainText(MessagePart? part)
+    {
+        if (part is null) return null;
+        if (string.Equals(part.MimeType, "text/plain", StringComparison.OrdinalIgnoreCase))
+        {
+            return FromBase64ForUrlString(part.Body?.Data);
+        }
+        foreach (var child in part.Parts ?? [])
+        {
+            var text = ExtractPlainText(child);
+            if (!string.IsNullOrWhiteSpace(text)) return text;
+        }
+        return null;
+    }
+
+    private static string StripHtml(string html)
+    {
+        var text = Regex.Replace(html, "<[^>]+>", " ");
+        return WebUtility.HtmlDecode(Regex.Replace(text, @"\s+", " ")).Trim();
     }
 
     private static string EscapeQueryValue(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");

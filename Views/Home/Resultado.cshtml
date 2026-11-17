@@ -107,14 +107,15 @@
                         <div class="border-top pt-4">
                             <h2 class="h5">Notificación de servicio</h2>
                             <p class="fw-semibold mb-1">@Model.Asunto</p>
+                            <p class="small text-secondary mb-1">De: @Model.Remitente</p>
                             @if (Model.Recibido is not null)
                             {
                                 <p class="small text-secondary mb-3">
                                     Recibida el @Model.Recibido.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
                                 </p>
                             }
-                            <div class="email-body mb-4" aria-label="Contenido de la notificación">
-                                @Html.Raw(Model.HtmlBody)
+                            <div class="email-body mb-4" aria-label="Contenido del correo">
+                                <div class="summary-box">@Model.HtmlBody</div>
                             </div>
                         </div>
 

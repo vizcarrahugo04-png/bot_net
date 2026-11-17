@@ -14,6 +14,10 @@ public sealed class ConsultaCorreoViewModel
     [Required(ErrorMessage = "El correo es obligatorio.")]
     [EmailAddress(ErrorMessage = "Ingrese un correo válido.")]
     public string Correo { get; set; } = string.Empty;
+
+    [Display(Name = "Filtro opcional")]
+    [StringLength(120, ErrorMessage = "El filtro no puede superar los 120 caracteres.")]
+    public string? Filtro { get; set; }
 }
 
 public sealed record ResultadoViewModel(
@@ -21,6 +25,7 @@ public sealed record ResultadoViewModel(
     string EstadoSuscripcion,
     DateTime? FechaCorte,
     string Asunto,
+    string Remitente,
     DateTimeOffset? Recibido,
     string Resumen,
     string Referencia,

@@ -13,7 +13,7 @@
                         <div>
                             <span class="eyebrow text-primary">Centro de soporte</span>
                             <h1 class="h2 mb-2">Consultar notificación</h1>
-                            <p class="text-secondary mb-0">Busca el último mensaje disponible en la bandeja autorizada.</p>
+                            <p class="text-secondary mb-0">Busca el último mensaje recibido o enviado relacionado con un correo.</p>
                         </div>
                     </div>
 
@@ -29,13 +29,19 @@
                         @Html.AntiForgeryToken()
                         <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
                         <div class="mb-3">
-                            <label asp-for="Correo" class="form-label fw-semibold">Correo asociado</label>
+                            <label asp-for="Correo" class="form-label fw-semibold">Correo electrónico</label>
                             <input asp-for="Correo" class="form-control form-control-lg" autocomplete="email" placeholder="cuentaNetflix@gmail.com" />
-                            <div class="form-text">Usa el correo de netflix que se te brindo por whatsapp para realizar la búsqueda.</div>
+                            <div class="form-text">Se buscarán mensajes dirigidos a este correo o enviados desde él.</div>
                             <span asp-validation-for="Correo" class="text-danger"></span>
                         </div>
+                        <div class="mb-3">
+                            <label asp-for="Filtro" class="form-label fw-semibold">Filtro opcional</label>
+                            <input asp-for="Filtro" class="form-control" placeholder="Netflix, código o asunto" />
+                            <div class="form-text">Filtra por asunto; puedes escribir una marca o palabra clave.</div>
+                            <span asp-validation-for="Filtro" class="text-danger"></span>
+                        </div>
                         <button type="submit" class="btn btn-primary btn-lg w-100">
-                            <span aria-hidden="true">⌕</span> Buscar notificación
+                            <span aria-hidden="true">⌕</span> Consultar
                         </button>
                     </form>
                 </div>

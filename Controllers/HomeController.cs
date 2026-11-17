@@ -98,7 +98,7 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
 
         try
         {
-            var notification = await gmailService.GetLatestNotificationAsync(model.Correo, cancellationToken);
+            var notification = await gmailService.GetLatestNotificationAsync(model.Correo, model.Filtro, cancellationToken);
             if (notification is null)
             {
                 ViewData["Mensaje"] = "No se encontró una notificación de servicio reciente.";
@@ -114,6 +114,7 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
                 HttpContext.Session.GetString("EstadoSuscripcion") ?? "No disponible",
                 fechaCorte,
                 notification.Subject,
+                notification.Sender,
                 notification.ReceivedAt,
                 notification.Summary,
                 notification.SupportReference,
