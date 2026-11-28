@@ -19,8 +19,6 @@ builder.Services.AddSession(options =>
 builder.Services.AddDbContext<bot_net.Data.ApplicationDbContext>(options =>
     options.UseNpgsql(GetPostgresConnectionString(builder.Configuration.GetConnectionString("DefaultConnection"))));
 
-builder.Services.Configure<bot_net.Services.GmailOptions>(
-    builder.Configuration.GetSection(bot_net.Services.GmailOptions.SectionName));
 builder.Services.AddScoped<bot_net.Services.IGmailService, bot_net.Services.GmailService>();
 
 builder.Services.Configure<GoogleSheetOptions>(builder.Configuration.GetSection(GoogleSheetOptions.SectionName));
@@ -45,9 +43,15 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-// Configuración correcta del puerto para Railway
-var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
-app.Run($"http://0.0.0.0:{port}");
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrEmpty(port))
+{
+    app.Run($"http://0.0.0.0:{port}");
+}
+else
+{
+    app.Run();
+}
 
 static string GetPostgresConnectionString(string? configuredConnectionString)
 {
