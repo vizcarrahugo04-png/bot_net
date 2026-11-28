@@ -15,18 +15,11 @@
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.10.1" />
-    <PackageReference Include="Google.Apis.Auth.AspNetCore3" Version="1.70.0" />
-    <PackageReference Include="Google.Apis.Gmail.v1" Version="1.72.0.3966" />
+    <PackageReference Include="MailKit" Version="5.0.0" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="secrets\credentials.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="secrets\token.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
 
 </Project>

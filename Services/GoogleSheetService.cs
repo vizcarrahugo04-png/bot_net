@@ -30,7 +30,8 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
             limpio = limpio[..^2];
         }
 
-        return new string(limpio.Where(char.IsDigit).ToArray());
+        var digits = new string(limpio.Where(char.IsDigit).ToArray());
+        return digits.Length <= 9 ? digits : digits[^9..];
     }
 
     public async Task<IReadOnlyList<ClienteSheetRow>> LeerClientesAsync()
@@ -73,7 +74,7 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
             }
 
             var celular = NormalizarCelular(row[celularIndex]);
-            if (celular.Length is < 9 or > 15 || !TryParseDate(row[corteIndex], out var corte))
+            if (celular.Length != 9 || !TryParseDate(row[corteIndex], out var corte))
             {
                 continue;
             }
@@ -87,7 +88,7 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
     public async Task<Dictionary<string, object>> VerificarClienteAsync(string celular)
     {
         var celularNormalizado = NormalizarCelular(celular);
-        if (celularNormalizado.Length is < 9 or > 15)
+        if (celularNormalizado.Length != 9)
         {
             return Resultado("denegado", "El número de celular no tiene un formato válido.", celularNormalizado);
         }
@@ -102,19 +103,18 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
             }
 
             var diasRestantes = (cliente.Corte - DateTime.Now.Date).Days;
-            var status = diasRestantes < 0
+            var status = diasRestantes <= 0
                 ? "vencido"
-                : diasRestantes == 0
-                    ? "aviso_hoy"
-                    : diasRestantes <= DiasAvisoProximo
-                        ? "aviso_proximo"
-                        : "ok";
+                : diasRestantes <= DiasAvisoProximo
+                    ? "aviso_proximo"
+                    : "ok";
             var mensaje = status switch
             {
                 "ok" => "Membresía activa.",
-                "aviso_hoy" => "La membresía vence hoy. El acceso queda bloqueado.",
-                "aviso_proximo" => $"La membresía vence en {diasRestantes} día(s). El acceso queda bloqueado.",
-                _ => "La membresía está vencida."
+                "aviso_proximo" => $"Tu membresía vence en {diasRestantes} día(s). Renueva a tiempo para no perder el acceso.",
+                _ => diasRestantes == 0
+                    ? "Tu membresía vence hoy. Renueva para continuar consultando tu correo."
+                    : "Tu membresía está vencida. Renueva para recuperar el acceso."
             };
 
             var resultado = Resultado(status, mensaje, celularNormalizado);

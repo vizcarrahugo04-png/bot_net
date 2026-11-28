@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using bot_net.Models;
 using bot_net.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +7,6 @@ namespace bot_net.Controllers;
 
 public sealed class HomeController(GoogleSheetService sheetService, IGmailService gmailService) : Controller
 {
-    private static readonly Regex CelularRegex = new(@"^\+?[0-9]{9,15}$", RegexOptions.CultureInvariant);
-
     [HttpGet]
     public IActionResult Index() => View(new LoginViewModel());
 
@@ -19,10 +16,13 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
     {
         HttpContext.Session.Clear();
         celular ??= string.Empty;
+        var celularNormalizado = GoogleSheetService.NormalizarCelular(celular);
 
-        if (celular.Contains('@') || !CelularRegex.IsMatch(celular))
+        var contieneCaracteresInvalidos = celular.Any(caracter =>
+            !char.IsDigit(caracter) && !"+() .-".Contains(caracter));
+        if (contieneCaracteresInvalidos || celularNormalizado.Length != 9)
         {
-            TempData["Msg"] = "Ingrese un número de celular válido de 9 a 15 dígitos.";
+            TempData["Msg"] = "Ingrese un número de celular válido. Se verificarán sus últimos 9 dígitos.";
             return RedirectToAction(nameof(Bloqueo));
         }
 
@@ -34,19 +34,14 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
         switch (status)
         {
             case "ok":
-                HttpContext.Session.SetString("ClienteVerificado", "true");
-                HttpContext.Session.SetString("ClienteCelular", resultado.GetValueOrDefault("celular")?.ToString() ?? celular);
-                HttpContext.Session.SetString("EstadoSuscripcion", "Activa");
-                if (resultado.GetValueOrDefault("fecha_vencimiento") is DateTime fechaCorte)
-                {
-                    HttpContext.Session.SetString("FechaCorte", fechaCorte.ToString("O"));
-                }
-                return RedirectToAction(nameof(VerCodigo));
-
-            case "aviso_hoy":
             case "aviso_proximo":
-                TempData["Msg"] = msg;
-                return RedirectToAction(nameof(Alerta));
+                ActivarSesionCliente(resultado, celularNormalizado);
+                if (status == "aviso_proximo")
+                {
+                    TempData["AvisoRenovacion"] = msg;
+                }
+
+                return RedirectToAction(nameof(VerCodigo));
 
             case "vencido":
             case "denegado":
@@ -64,6 +59,15 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
         {
             return RedirectToAction(nameof(Index));
         }
+
+        if (MembresiaVencida())
+        {
+            HttpContext.Session.Clear();
+            TempData["Msg"] = "Tu membresía vence hoy o está vencida. Renueva para consultar tu correo.";
+            return RedirectToAction(nameof(Bloqueo));
+        }
+
+        ViewData["AvisoRenovacion"] = TempData["AvisoRenovacion"];
 
         return View(new ConsultaCorreoViewModel());
     }
@@ -91,6 +95,13 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
             return RedirectToAction(nameof(Index));
         }
 
+        if (MembresiaVencida())
+        {
+            HttpContext.Session.Clear();
+            TempData["Msg"] = "Tu membresía vence hoy o está vencida. Renueva para consultar tu correo.";
+            return RedirectToAction(nameof(Bloqueo));
+        }
+
         if (!ModelState.IsValid)
         {
             return View("VerCodigo", model);
@@ -98,7 +109,7 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
 
         try
         {
-            var notification = await gmailService.GetLatestNotificationAsync(model.Correo, model.Filtro, cancellationToken);
+            var notification = await gmailService.GetLatestNotificationAsync(model.Correo, cancellationToken);
             if (notification is null)
             {
                 ViewData["Mensaje"] = "No se encontró una notificación de servicio reciente.";
@@ -118,7 +129,7 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
                 notification.ReceivedAt,
                 notification.Summary,
                 notification.SupportReference,
-                notification.SafeHtml));
+                notification.HtmlBody));
         }
         catch (InvalidOperationException exception)
         {
@@ -129,4 +140,19 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
+    private void ActivarSesionCliente(IReadOnlyDictionary<string, object> resultado, string celular)
+    {
+        HttpContext.Session.SetString("ClienteVerificado", "true");
+        HttpContext.Session.SetString("ClienteCelular", resultado.GetValueOrDefault("celular")?.ToString() ?? celular);
+        HttpContext.Session.SetString("EstadoSuscripcion", "Activa");
+        if (resultado.GetValueOrDefault("fecha_vencimiento") is DateTime fechaCorte)
+        {
+            HttpContext.Session.SetString("FechaCorte", fechaCorte.ToString("O"));
+        }
+    }
+
+    private bool MembresiaVencida()
+        => DateTime.TryParse(HttpContext.Session.GetString("FechaCorte"), out var fechaCorte)
+            && (fechaCorte.Date - DateTime.Now.Date).Days <= 0;
 }

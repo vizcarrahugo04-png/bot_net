@@ -4,7 +4,9 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "GMAIL_USER": "keydd123k@gmail.com",
+        "GMAIL_APP_PASSWORD": "uxisfdgnwvgehshx"
       },
       "dotnetRunMessages": true,
       "applicationUrl": "http://localhost:5082"
@@ -13,7 +15,9 @@
       "commandName": "IISExpress",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "GMAIL_USER": "keydd123k@gmail.com",
+        "GMAIL_APP_PASSWORD": "uxisfdgnwvgehshx"
       }
     }
   },

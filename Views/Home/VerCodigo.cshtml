@@ -8,6 +8,11 @@
         <div class="col-12 col-lg-8">
             <section class="service-card card border-0 shadow-sm">
                 <div class="card-body p-4 p-md-5">
+                    @if (ViewData["AvisoRenovacion"] is string aviso && !string.IsNullOrWhiteSpace(aviso))
+                    {
+                        <div class="alert alert-warning" role="alert">@aviso</div>
+                    }
+
                     <div class="d-flex align-items-start gap-3 mb-4">
                         <div class="service-icon bg-primary-subtle text-primary" aria-hidden="true">✉</div>
                         <div>
@@ -33,12 +38,6 @@
                             <input asp-for="Correo" class="form-control form-control-lg" autocomplete="email" placeholder="cuentaNetflix@gmail.com" />
                             <div class="form-text">Se buscarán mensajes dirigidos a este correo o enviados desde él.</div>
                             <span asp-validation-for="Correo" class="text-danger"></span>
-                        </div>
-                        <div class="mb-3">
-                            <label asp-for="Filtro" class="form-label fw-semibold">Filtro opcional</label>
-                            <input asp-for="Filtro" class="form-control" placeholder="Netflix, código o asunto" />
-                            <div class="form-text">Filtra por asunto; puedes escribir una marca o palabra clave.</div>
-                            <span asp-validation-for="Filtro" class="text-danger"></span>
                         </div>
                         <button type="submit" class="btn btn-primary btn-lg w-100">
                             <span aria-hidden="true">⌕</span> Consultar

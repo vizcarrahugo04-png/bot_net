@@ -35,18 +35,10 @@
 
     .email-body {
         max-width: 100%;
-        max-height: 42rem;
-        overflow: auto;
-        overflow-wrap: anywhere;
         background: #fff;
         border: 1px solid #e5e7eb;
         border-radius: 1rem;
-        padding: 1rem;
-    }
-
-    .email-body img {
-        max-width: 100%;
-        height: auto;
+        overflow: hidden;
     }
 
     .reference-value {
@@ -115,7 +107,7 @@
                                 </p>
                             }
                             <div class="email-body mb-4" aria-label="Contenido del correo">
-                                <div class="summary-box">@Model.HtmlBody</div>
+                                <iframe class="w-100 border-0" style="min-height: 42rem;" title="Contenido original del correo" sandbox srcdoc="@Model.HtmlBody"></iframe>
                             </div>
                         </div>
 
