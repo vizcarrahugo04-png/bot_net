@@ -5,8 +5,8 @@
       "launchBrowser": true,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "GMAIL_USER": "keydd123k@gmail.com",
-        "GMAIL_APP_PASSWORD": "uxisfdgnwvgehshx"
+        "GMAIL_USER": "",
+        "GMAIL_APP_PASSWORD": ""
       },
       "dotnetRunMessages": true,
       "applicationUrl": "http://localhost:5082"
@@ -16,8 +16,8 @@
       "launchBrowser": true,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "GMAIL_USER": "keydd123k@gmail.com",
-        "GMAIL_APP_PASSWORD": "uxisfdgnwvgehshx"
+        "GMAIL_USER": "",
+        "GMAIL_APP_PASSWORD": ""
       }
     }
   },
