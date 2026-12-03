@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@using Microsoft.AspNetCore.Http
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8" />
@@ -23,6 +24,15 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Acceso</a>
                         </li>
+                        @if (string.Equals(Context.Session.GetString("ClienteVerificado"), "true", StringComparison.Ordinal))
+                        {
+                            <li class="nav-item">
+                                <form asp-area="" asp-controller="Home" asp-action="Salir" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-link nav-link text-dark">Salir</button>
+                                </form>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>

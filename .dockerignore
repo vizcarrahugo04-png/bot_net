@@ -1,0 +1,11 @@
+.git
+.github
+.vs
+bin
+obj
+secrets
+*.user
+*.suo
+*.tmp
+appsettings.Development.json
+README.md

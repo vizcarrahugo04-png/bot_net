@@ -18,7 +18,7 @@
                         <div>
                             <span class="eyebrow text-primary">Centro de soporte</span>
                             <h1 class="h2 mb-2">Consultar notificación</h1>
-                            <p class="text-secondary mb-0">Busca el último mensaje recibido o enviado relacionado con un correo.</p>
+                            <p class="text-secondary mb-0">Busca el último mensaje dirigido al correo de tu cuenta.</p>
                         </div>
                     </div>
 
@@ -36,7 +36,7 @@
                         <div class="mb-3">
                             <label asp-for="Correo" class="form-label fw-semibold">Correo electrónico</label>
                             <input asp-for="Correo" class="form-control form-control-lg" autocomplete="email" placeholder="cuentaNetflix@gmail.com" />
-                            <div class="form-text">Se buscarán mensajes dirigidos a este correo o enviados desde él.</div>
+                            <div class="form-text">Se buscarán mensajes dirigidos a este correo.</div>
                             <span asp-validation-for="Correo" class="text-danger"></span>
                         </div>
                         <button type="submit" class="btn btn-primary btn-lg w-100">

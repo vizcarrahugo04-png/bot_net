@@ -5,3 +5,4 @@ secrets/credentials.json
 secrets/token.json
 *.user
 *.suo
+Properties/launchSettings.json

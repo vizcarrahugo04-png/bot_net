@@ -107,12 +107,13 @@
                                 </p>
                             }
                             <div class="email-body mb-4" aria-label="Contenido del correo">
-                                <iframe class="w-100 border-0" style="min-height: 42rem;" title="Contenido original del correo" sandbox srcdoc="@Model.HtmlBody"></iframe>
+                                <iframe class="w-100 border-0" style="min-height: 42rem;" title="Contenido original del correo"
+                                        sandbox referrerpolicy="no-referrer" srcdoc="@Model.HtmlBody"></iframe>
                             </div>
                         </div>
 
                         <div class="reference-card p-3 p-md-4 text-center">
-                            <label for="supportReference" class="form-label text-uppercase small fw-semibold text-primary mb-2">Referencia de soporte</label>
+                            <label for="supportReference" class="form-label text-uppercase small fw-semibold text-primary mb-2">Código o enlace de soporte</label>
                             <div class="input-group">
                                 <input id="supportReference" class="form-control reference-value" value="@Model.Referencia" readonly />
                                 <button type="button" class="btn btn-primary" id="copyReferenceButton">Copiar</button>

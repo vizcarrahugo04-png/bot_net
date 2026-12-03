@@ -1,17 +1,24 @@
 using System.Diagnostics;
+using System.Globalization;
+using bot_net.Filters;
 using bot_net.Models;
 using bot_net.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace bot_net.Controllers;
 
-public sealed class HomeController(GoogleSheetService sheetService, IGmailService gmailService) : Controller
+public sealed class HomeController(
+    GoogleSheetService sheetService,
+    IGmailService gmailService,
+    ILogger<HomeController> logger) : Controller
 {
     [HttpGet]
     public IActionResult Index() => View(new LoginViewModel());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("consultas")]
     public async Task<IActionResult> Verificar(string celular)
     {
         HttpContext.Session.Clear();
@@ -26,10 +33,15 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
             return RedirectToAction(nameof(Bloqueo));
         }
 
-        var resultado = await sheetService.VerificarClienteAsync(celular);
+        var resultado = await sheetService.VerificarClienteAsync(celular, HttpContext.RequestAborted);
         var status = resultado.GetValueOrDefault("status", "error")?.ToString() ?? "error";
         var msg = resultado.GetValueOrDefault("msg", "No fue posible verificar la membresía.")?.ToString()
             ?? "No fue posible verificar la membresía.";
+
+        if (status is not ("ok" or "aviso_proximo"))
+        {
+            logger.LogInformation("Verificación de membresía rechazada con estado {Status}.", status);
+        }
 
         switch (status)
         {
@@ -53,26 +65,27 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
     }
 
     [HttpGet("/VerCodigo")]
+    [ClienteVerificado]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult VerCodigo()
     {
-        if (!string.Equals(HttpContext.Session.GetString("ClienteVerificado"), "true", StringComparison.Ordinal))
-        {
-            return RedirectToAction(nameof(Index));
-        }
-
         if (MembresiaVencida())
         {
             HttpContext.Session.Clear();
-            TempData["Msg"] = "Tu membresía vence hoy o está vencida. Renueva para consultar tu correo.";
+            TempData["Msg"] = "Tu membresía está vencida. Renueva para consultar tu correo.";
             return RedirectToAction(nameof(Bloqueo));
         }
 
         ViewData["AvisoRenovacion"] = TempData["AvisoRenovacion"];
 
-        return View(new ConsultaCorreoViewModel());
+        return View(new ConsultaCorreoViewModel
+        {
+            Correo = HttpContext.Session.GetString("ClienteCorreo") ?? string.Empty
+        });
     }
 
     [HttpGet("/Bloqueo")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Bloqueo()
     {
         ViewBag.Msg = TempData["Msg"]?.ToString() ?? "El acceso no está autorizado.";
@@ -80,6 +93,7 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
     }
 
     [HttpGet("/Alerta")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Alerta()
     {
         ViewBag.Msg = TempData["Msg"]?.ToString() ?? "La membresía no permite el acceso.";
@@ -87,23 +101,30 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
     }
 
     [HttpPost("/Consultar")]
+    [ClienteVerificado]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("consultas")]
     public async Task<IActionResult> Consultar(ConsultaCorreoViewModel model, CancellationToken cancellationToken)
     {
-        if (!string.Equals(HttpContext.Session.GetString("ClienteVerificado"), "true", StringComparison.Ordinal))
-        {
-            return RedirectToAction(nameof(Index));
-        }
-
         if (MembresiaVencida())
         {
             HttpContext.Session.Clear();
-            TempData["Msg"] = "Tu membresía vence hoy o está vencida. Renueva para consultar tu correo.";
+            TempData["Msg"] = "Tu membresía está vencida. Renueva para consultar tu correo.";
             return RedirectToAction(nameof(Bloqueo));
         }
 
         if (!ModelState.IsValid)
         {
+            return View("VerCodigo", model);
+        }
+
+        var correoRegistrado = HttpContext.Session.GetString("ClienteCorreo");
+        if (!string.IsNullOrWhiteSpace(correoRegistrado)
+            && !string.Equals(correoRegistrado, model.Correo.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "El correo no coincide con la membresía verificada.");
             return View("VerCodigo", model);
         }
 
@@ -118,6 +139,8 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
 
             DateTime? fechaCorte = DateTime.TryParse(
                 HttpContext.Session.GetString("FechaCorte"),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
                 out var fecha) ? fecha : null;
 
             return View("Resultado", new ResultadoViewModel(
@@ -131,11 +154,32 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
                 notification.SupportReference,
                 notification.HtmlBody));
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (InvalidOperationException exception)
         {
+            logger.LogWarning(exception, "No se pudo consultar la notificación del correo.");
             ModelState.AddModelError(string.Empty, exception.Message);
             return View("VerCodigo", model);
         }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Error inesperado al consultar la notificación del correo.");
+            ModelState.AddModelError(
+                string.Empty,
+                "No se pudo consultar la notificación. Inténtalo nuevamente.");
+            return View("VerCodigo", model);
+        }
+    }
+
+    [HttpPost("/Salir")]
+    [ValidateAntiForgeryToken]
+    public IActionResult Salir()
+    {
+        HttpContext.Session.Clear();
+        return RedirectToAction(nameof(Index));
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
@@ -146,6 +190,13 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
         HttpContext.Session.SetString("ClienteVerificado", "true");
         HttpContext.Session.SetString("ClienteCelular", resultado.GetValueOrDefault("celular")?.ToString() ?? celular);
         HttpContext.Session.SetString("EstadoSuscripcion", "Activa");
+
+        var correo = resultado.GetValueOrDefault("correo")?.ToString();
+        if (!string.IsNullOrWhiteSpace(correo))
+        {
+            HttpContext.Session.SetString("ClienteCorreo", correo);
+        }
+
         if (resultado.GetValueOrDefault("fecha_vencimiento") is DateTime fechaCorte)
         {
             HttpContext.Session.SetString("FechaCorte", fechaCorte.ToString("O"));
@@ -153,6 +204,10 @@ public sealed class HomeController(GoogleSheetService sheetService, IGmailServic
     }
 
     private bool MembresiaVencida()
-        => DateTime.TryParse(HttpContext.Session.GetString("FechaCorte"), out var fechaCorte)
-            && (fechaCorte.Date - DateTime.Now.Date).Days <= 0;
+        => DateTime.TryParse(
+                HttpContext.Session.GetString("FechaCorte"),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var fechaCorte)
+            && fechaCorte.Date < FechaPeru.Hoy;
 }

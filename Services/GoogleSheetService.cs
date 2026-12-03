@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace bot_net.Services;
@@ -10,11 +11,16 @@ public sealed class GoogleSheetOptions
     public string CsvUrl { get; set; } = string.Empty;
 }
 
-public sealed record ClienteSheetRow(string Celular, DateTime Corte);
+public sealed record ClienteSheetRow(string Celular, DateTime Corte, string? Correo = null);
 
-public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleSheetOptions> options)
+public sealed class GoogleSheetService(
+    HttpClient httpClient,
+    IOptions<GoogleSheetOptions> options,
+    IMemoryCache cache,
+    ILogger<GoogleSheetService> logger)
 {
     private const int DiasAvisoProximo = 3;
+    private static readonly TimeSpan VigenciaCache = TimeSpan.FromMinutes(2);
     private readonly GoogleSheetOptions settings = options.Value;
 
     public static string NormalizarCelular(string? valor)
@@ -34,14 +40,21 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
         return digits.Length <= 9 ? digits : digits[^9..];
     }
 
-    public async Task<IReadOnlyList<ClienteSheetRow>> LeerClientesAsync()
+    public async Task<IReadOnlyList<ClienteSheetRow>> LeerClientesAsync(
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(settings.CsvUrl))
         {
             throw new InvalidOperationException("No se configuró la URL CSV de Google Sheets.");
         }
 
-        var csv = await httpClient.GetStringAsync(settings.CsvUrl);
+        var cacheKey = $"clientes-sheet:{settings.CsvUrl}";
+        if (cache.TryGetValue(cacheKey, out IReadOnlyList<ClienteSheetRow>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        var csv = await httpClient.GetStringAsync(settings.CsvUrl, cancellationToken);
         var rows = ParseCsv(csv);
         var headerRowIndex = FindHeaderRow(rows);
         if (headerRowIndex < 0)
@@ -56,6 +69,7 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
         var headers = rawHeaders.Select(NormalizeHeader).ToArray();
         var celularIndex = FindColumn(headers, "celular");
         var corteIndex = FindColumn(headers, "corte");
+        var correoIndex = FindColumn(headers, "correo", "email", "correoelectronico");
         if (celularIndex < 0 || corteIndex < 0)
         {
             var detectedHeaders = string.Join(", ", rawHeaders.Select((header, index) =>
@@ -79,13 +93,26 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
                 continue;
             }
 
-            clientes.Add(new ClienteSheetRow(celular, corte.Date));
+            var correo = correoIndex >= 0 && correoIndex < row.Count
+                ? row[correoIndex].Trim()
+                : null;
+
+            if (!string.IsNullOrWhiteSpace(correo)
+                && !System.Net.Mail.MailAddress.TryCreate(correo, out _))
+            {
+                correo = null;
+            }
+
+            clientes.Add(new ClienteSheetRow(celular, corte.Date, correo));
         }
 
+        cache.Set(cacheKey, clientes, VigenciaCache);
         return clientes;
     }
 
-    public async Task<Dictionary<string, object>> VerificarClienteAsync(string celular)
+    public async Task<Dictionary<string, object>> VerificarClienteAsync(
+        string celular,
+        CancellationToken cancellationToken = default)
     {
         var celularNormalizado = NormalizarCelular(celular);
         if (celularNormalizado.Length != 9)
@@ -95,31 +122,43 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
 
         try
         {
-            var clientes = await LeerClientesAsync();
+            var clientes = await LeerClientesAsync(cancellationToken);
             var cliente = clientes.FirstOrDefault(item => item.Celular == celularNormalizado);
             if (cliente is null)
             {
                 return Resultado("denegado", "No se encontró una membresía asociada al celular indicado.", celularNormalizado);
             }
 
-            var diasRestantes = (cliente.Corte - DateTime.Now.Date).Days;
-            var status = diasRestantes <= 0
+            var diasRestantes = (cliente.Corte.Date - FechaPeru.Hoy).Days;
+            var status = diasRestantes < 0
                 ? "vencido"
                 : diasRestantes <= DiasAvisoProximo
                     ? "aviso_proximo"
                     : "ok";
+
             var mensaje = status switch
             {
                 "ok" => "Membresía activa.",
-                "aviso_proximo" => $"Tu membresía vence en {diasRestantes} día(s). Renueva a tiempo para no perder el acceso.",
-                _ => diasRestantes == 0
-                    ? "Tu membresía vence hoy. Renueva para continuar consultando tu correo."
-                    : "Tu membresía está vencida. Renueva para recuperar el acceso."
+                "aviso_proximo" when diasRestantes == 0 =>
+                    "Tu membresía vence hoy. Renueva para continuar consultando tu correo.",
+                "aviso_proximo" =>
+                    $"Tu membresía vence en {diasRestantes} día(s). Renueva a tiempo para no perder el acceso.",
+                _ => "Tu membresía está vencida. Renueva para recuperar el acceso."
             };
 
             var resultado = Resultado(status, mensaje, celularNormalizado);
             resultado["fecha_vencimiento"] = cliente.Corte;
+
+            if (!string.IsNullOrWhiteSpace(cliente.Correo))
+            {
+                resultado["correo"] = cliente.Correo;
+            }
+
             return resultado;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Resultado("error", "La consulta de la membresía tardó demasiado. Inténtalo nuevamente.", celularNormalizado);
         }
         catch (HttpRequestException)
         {
@@ -132,6 +171,14 @@ public sealed class GoogleSheetService(HttpClient httpClient, IOptions<GoogleShe
         catch (InvalidOperationException exception)
         {
             return Resultado("error", exception.Message, celularNormalizado);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Error inesperado al verificar la membresía.");
+            return Resultado(
+                "error",
+                "No se pudo verificar la membresía. Inténtalo nuevamente.",
+                celularNormalizado);
         }
     }
 
