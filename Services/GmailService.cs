@@ -5,7 +5,6 @@ using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
 using MailKit.Security;
-using MimeKit;
 
 namespace bot_net.Services;
 
@@ -46,59 +45,80 @@ public sealed class GmailService : IGmailService
         using var client = new ImapClient();
         try
         {
-            await client.ConnectAsync("imap.gmail.com", 993, SecureSocketOptions.SslOnConnect, cancellationToken);
+            await client.ConnectAsync(
+                "imap.gmail.com",
+                993,
+                SecureSocketOptions.SslOnConnect,
+                cancellationToken);
             await client.AuthenticateAsync(user, appPassword, cancellationToken);
 
-            var inbox = client.Inbox;
-            await inbox.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
             var correo = correoConsulta.Trim();
-            var matchingUids = await inbox.SearchAsync(
-                SearchQuery.Or(
-                    SearchQuery.ToContains(correo),
-                    SearchQuery.Or(
-                        SearchQuery.FromContains(correo),
-                        SearchQuery.Or(SearchQuery.CcContains(correo), SearchQuery.BodyContains(correo)))),
+            var searchQuery = BuildSearchQuery(correo);
+
+            var inbox = client.Inbox;
+            var searchFolder = (IMailFolder)inbox;
+            var matchingUids = await SearchAsync(inbox, searchQuery, cancellationToken);
+
+            if (matchingUids.Count == 0)
+            {
+                var allFolder = FindAllFolder(client);
+                if (allFolder is not null && !AreSameFolder(allFolder, inbox))
+                {
+                    var allFolderUids = await SearchAsync(allFolder, searchQuery, cancellationToken);
+                    if (allFolderUids.Count > 0)
+                    {
+                        searchFolder = allFolder;
+                        matchingUids = allFolderUids;
+                    }
+                }
+            }
+
+            if (matchingUids.Count == 0)
+            {
+                return null;
+            }
+
+            var summaries = await searchFolder.FetchAsync(
+                matchingUids,
+                MessageSummaryItems.Envelope | MessageSummaryItems.InternalDate,
                 cancellationToken);
 
-            var candidates = new List<(UniqueId Uid, DateTimeOffset ReceivedAt)>();
-            foreach (var uid in matchingUids)
-            {
-                var summary = await inbox.FetchAsync(
-                    [uid],
-                    MessageSummaryItems.Envelope | MessageSummaryItems.InternalDate,
-                    cancellationToken);
-                var item = summary.FirstOrDefault();
-                if (item is null)
+            var candidate = summaries
+                .Select(summary => new
                 {
-                    continue;
-                }
-
-                candidates.Add((uid, item.InternalDate ?? DateTimeOffset.MinValue));
-            }
-
-            foreach (var candidate in candidates
+                    Summary = summary,
+                    ReceivedAt = summary.InternalDate
+                        ?? summary.Envelope?.Date
+                        ?? DateTimeOffset.MinValue
+                })
                 .OrderByDescending(item => item.ReceivedAt)
-                .ThenByDescending(item => item.Uid.Id))
+                .ThenByDescending(item => item.Summary.UniqueId.Id)
+                .FirstOrDefault();
+
+            if (candidate is null)
             {
-                var uid = candidate.Uid;
-
-                var message = await inbox.GetMessageAsync(uid, cancellationToken);
-                var html = message.HtmlBody;
-                var text = message.TextBody ?? StripHtml(html ?? string.Empty);
-                var safeHtml = await SanitizeHtmlAsync(html ?? $"<p>{WebUtility.HtmlEncode(text)}</p>");
-                var headers = message.Headers;
-
-                return new GmailNotification(
-                    message.Subject ?? "Correo de Netflix",
-                    message.From.Mailboxes.FirstOrDefault()?.ToString() ?? "Remitente no disponible",
-                    message.Date == DateTimeOffset.MinValue ? null : message.Date,
-                    text.Trim(),
-                    await BuildSummaryAsync(safeHtml),
-                    headers["X-Support-Reference"] ?? "Sin referencia interna",
-                    html ?? $"<p>{WebUtility.HtmlEncode(text)}</p>");
+                return null;
             }
 
-            return null;
+            var message = await searchFolder.GetMessageAsync(
+                candidate.Summary.UniqueId,
+                cancellationToken);
+
+            var html = message.HtmlBody;
+            var text = message.TextBody ?? StripHtml(html ?? string.Empty);
+            var fallbackHtml = $"<p>{WebUtility.HtmlEncode(text)}</p>";
+            var originalHtml = html ?? fallbackHtml;
+            var safeHtml = await SanitizeHtmlAsync(originalHtml);
+            var headers = message.Headers;
+
+            return new GmailNotification(
+                message.Subject ?? "Correo de Netflix",
+                message.From.Mailboxes.FirstOrDefault()?.ToString() ?? "Remitente no disponible",
+                message.Date == DateTimeOffset.MinValue ? null : message.Date,
+                text.Trim(),
+                await BuildSummaryAsync(safeHtml),
+                headers["X-Support-Reference"] ?? "Sin referencia interna",
+                originalHtml);
         }
         catch (OperationCanceledException)
         {
@@ -122,6 +142,45 @@ public sealed class GmailService : IGmailService
             }
         }
     }
+
+    private static SearchQuery BuildSearchQuery(string correo)
+        => SearchQuery.Or(
+            SearchQuery.ToContains(correo),
+            SearchQuery.Or(
+                SearchQuery.FromContains(correo),
+                SearchQuery.Or(
+                    SearchQuery.CcContains(correo),
+                    SearchQuery.Or(
+                        SearchQuery.BodyContains(correo),
+                        SearchQuery.Or(
+                            SearchQuery.HeaderContains("Delivered-To", correo),
+                            SearchQuery.HeaderContains("X-Forwarded-To", correo))))));
+
+    private static async Task<IList<UniqueId>> SearchAsync(
+        IMailFolder folder,
+        SearchQuery query,
+        CancellationToken cancellationToken)
+    {
+        await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+        return await folder.SearchAsync(query, cancellationToken);
+    }
+
+    private static IMailFolder? FindAllFolder(ImapClient client)
+    {
+        var personalNamespace = client.PersonalNamespaces.FirstOrDefault();
+        if (personalNamespace is null)
+        {
+            return null;
+        }
+
+        var personalFolder = client.GetFolder(personalNamespace);
+        return personalFolder
+            .GetSubfolders(true)
+            .FirstOrDefault(folder => folder.Attributes.HasFlag(FolderAttributes.All));
+    }
+
+    private static bool AreSameFolder(IMailFolder first, IMailFolder second)
+        => string.Equals(first.FullName, second.FullName, StringComparison.OrdinalIgnoreCase);
 
     private static string StripHtml(string html)
     {
