@@ -42,6 +42,7 @@ cd bot_net
 $env:GMAIL_USER="cuenta@gmail.com"
 $env:GMAIL_APP_PASSWORD="contraseña-de-aplicación"
 $env:GoogleSheet__CsvUrl="https://docs.google.com/spreadsheets/d/.../export?format=csv"
+$env:ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=BotNet;Username=postgres;Password=tu-contraseña"
 dotnet run
 ```
 
@@ -54,8 +55,8 @@ La URL por defecto es `http://localhost:5082` (ver `Properties/launchSettings.js
 | `GMAIL_USER` | Sí | Cuenta de Gmail que recibe las notificaciones |
 | `GMAIL_APP_PASSWORD` | Sí | Contraseña de aplicación de Google (no la contraseña normal) |
 | `GoogleSheet__CsvUrl` | Sí | URL CSV publicada del Google Sheet |
-| `ConnectionStrings__DefaultConnection` | No | Cadena PostgreSQL o URL `postgresql://` de Railway |
-| `PORT` | No | Puerto que asigna Railway; la app lo usa si existe |
+| `ConnectionStrings__DefaultConnection` | No | Cadena PostgreSQL o URL `postgresql://` del proveedor |
+| `PORT` | No | Puerto que asigna Render u otro proveedor; la app lo usa si existe |
 
 ## Formato del Google Sheet
 
@@ -92,7 +93,7 @@ Si la columna `correo` existe y tiene un valor válido, el cliente **solo podrá
 - El proyecto no tiene pruebas automatizadas todavía.
 - La URL CSV de `appsettings.json` está en el repositorio. Si el Sheet es público, cualquier persona con esa URL puede leer los datos: conviene hacerlo privado y entregar el CSV mediante la API de Google o un backend propio.
 
-## Docker / Railway
+## Docker / Render
 
 ```powershell
 docker build -t bot-net .
@@ -103,4 +104,23 @@ docker run --rm -p 8080:8080 `
   bot-net
 ```
 
-El contenedor escucha en `8080`. `railway.json` usa `/health` como healthcheck.
+El contenedor escucha en `8080`. `render.yaml` usa `/health` como healthcheck.
+
+### Desplegar en Render
+
+El archivo `render.yaml` define un servicio Docker con el endpoint `/health`. Para desplegarlo:
+
+1. Crea una base de datos PostgreSQL en Neon o utiliza una instancia PostgreSQL existente.
+2. Copia la cadena de conexión PostgreSQL que te proporcione el proveedor.
+3. En Render, selecciona **New > Blueprint** y conecta este repositorio.
+4. Render detectará `render.yaml` y creará el servicio web.
+5. Configura estas variables en el servicio, sin subirlas al repositorio:
+
+   - `GMAIL_USER`
+   - `GMAIL_APP_PASSWORD`
+   - `GoogleSheet__CsvUrl`
+   - `ConnectionStrings__DefaultConnection`
+
+6. Confirma el despliegue y verifica `https://TU-DOMINIO.onrender.com/health`.
+
+El servicio gratuito puede suspenderse cuando no recibe tráfico. La primera petición después de la suspensión puede tardar unos segundos. La sesión actual se guarda en memoria y se pierde cuando Render reinicia el contenedor.

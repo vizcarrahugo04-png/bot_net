@@ -3,6 +3,10 @@ bin/
 obj/
 secrets/credentials.json
 secrets/token.json
+appsettings.*.local.json
 *.user
 *.suo
 Properties/launchSettings.json
+.neon
+node_modules/
+.env.local

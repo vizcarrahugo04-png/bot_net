@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: bot-net
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: GoogleSheet__CsvUrl
+        sync: false
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
