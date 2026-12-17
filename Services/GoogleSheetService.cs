@@ -54,28 +54,41 @@ public sealed class GoogleSheetService(
             return cached;
         }
 
-        var csv = await httpClient.GetStringAsync(settings.CsvUrl, cancellationToken);
+        using var response = await httpClient.GetAsync(settings.CsvUrl, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Google Sheets respondió con HTTP {(int)response.StatusCode}. Verifica que la hoja esté publicada como CSV.");
+        }
+
+        var csv = await response.Content.ReadAsStringAsync(cancellationToken);
+        var contentStart = csv.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        if (contentStart.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase)
+            || contentStart.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Google Sheets devolvió una página HTML en lugar de un CSV. Usa una URL con /export?format=csv y verifica que la hoja esté publicada o accesible.");
+        }
+
         var rows = ParseCsv(csv);
         var headerRowIndex = FindHeaderRow(rows);
         if (headerRowIndex < 0)
         {
-            var inspectedRows = string.Join(" | ", rows.Take(10).Select((row, index) =>
-                $"fila {index + 1}: {string.Join("; ", row.Select(NormalizeHeader))}"));
             throw new InvalidOperationException(
-                $"No se encontró una fila de encabezados con 'celular' y 'CORTE'. Filas inspeccionadas: {inspectedRows}");
+                "No se encontró una fila de encabezados con 'celular' y 'CORTE' (o 'vencimiento'). Revisa los nombres de las columnas del Google Sheet.");
         }
 
         var rawHeaders = rows[headerRowIndex];
         var headers = rawHeaders.Select(NormalizeHeader).ToArray();
         var celularIndex = FindColumn(headers, "celular");
-        var corteIndex = FindColumn(headers, "corte");
+        var corteIndex = FindColumn(headers, "corte", "vencimiento", "fechadevencimiento", "fechacorte");
         var correoIndex = FindColumn(headers, "correo", "email", "correoelectronico");
         if (celularIndex < 0 || corteIndex < 0)
         {
             var detectedHeaders = string.Join(", ", rawHeaders.Select((header, index) =>
                 $"[{index}] '{header}' -> '{headers[index]}'"));
             throw new InvalidOperationException(
-                $"No se encontraron las columnas 'celular' y 'CORTE' en la fila {headerRowIndex + 1}. " +
+                $"No se encontraron las columnas 'celular' y 'CORTE' (o 'vencimiento') en la fila {headerRowIndex + 1}. " +
                 $"Encabezados detectados: {detectedHeaders}");
         }
 
@@ -209,7 +222,12 @@ public sealed class GoogleSheetService(
         {
             var normalizedHeaders = rows[rowIndex].Select(NormalizeHeader).ToArray();
             var hasPhoneColumn = FindColumn(normalizedHeaders, "celular") >= 0;
-            var hasExpirationColumn = FindColumn(normalizedHeaders, "corte") >= 0;
+            var hasExpirationColumn = FindColumn(
+                normalizedHeaders,
+                "corte",
+                "vencimiento",
+                "fechadevencimiento",
+                "fechacorte") >= 0;
 
             if (hasPhoneColumn && hasExpirationColumn)
             {
