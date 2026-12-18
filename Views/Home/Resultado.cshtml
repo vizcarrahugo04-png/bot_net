@@ -5,130 +5,77 @@
     var estadoClase = estadoActivo ? "text-bg-success" : "text-bg-warning";
 }
 
-<style>
-    .result-page {
-        min-height: 70vh;
-        background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-    }
+<main class="result-visual-page service-visual-page" data-parallax-scene>
+    <div class="service-ambient" aria-hidden="true">
+        <span class="ambient-orb ambient-orb-one"></span>
+        <span class="ambient-orb ambient-orb-two"></span>
+        <span class="water-drop water-drop-one"></span>
+        <span class="water-drop water-drop-two"></span>
+        <span class="water-drop water-drop-three"></span>
+    </div>
 
-    .result-card {
-        border-radius: 1.25rem;
-    }
-
-    .result-header {
-        background: linear-gradient(135deg, #111827, #1e3a8a);
-        color: #fff;
-    }
-
-    .info-card {
-        background: #f8fafc;
-        border: 1px solid #e5e7eb;
-        border-radius: .9rem;
-    }
-
-    .summary-box {
-        white-space: pre-line;
-        line-height: 1.65;
-        max-height: 18rem;
-        overflow-y: auto;
-    }
-
-    .email-body {
-        max-width: 100%;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 1rem;
-        overflow: hidden;
-    }
-
-    .reference-value {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        word-break: break-word;
-    }
-
-    .reference-card {
-        background: #eef2ff;
-        border: 1px solid #c7d2fe;
-        border-radius: 1rem;
-    }
-
-    .reference-card .reference-value {
-        font-size: 1.15rem;
-        font-weight: 700;
-        color: #1e3a8a;
-        text-align: center;
-    }
-</style>
-
-<main class="result-page py-4 py-md-5">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-12 col-xl-9">
-                <section class="card result-card border-0 shadow-lg overflow-hidden">
-                    <header class="result-header p-4 p-md-5">
-                        <div class="d-flex flex-column flex-sm-row justify-content-between gap-3">
-                            <div>
-                                <p class="text-uppercase small fw-semibold opacity-75 mb-2">Resumen del servicio</p>
-                                <h1 class="h2 mb-2">Consulta completada</h1>
-                                <p class="mb-0 opacity-75">Información general de la suscripción y la notificación recibida.</p>
-                            </div>
-                            <span class="badge rounded-pill @estadoClase align-self-start px-3 py-2">
-                                @Model.EstadoSuscripcion
-                            </span>
-                        </div>
-                    </header>
-
-                    <div class="card-body p-4 p-md-5">
-                        <div class="row g-3 mb-4">
-                            <div class="col-12 col-md-6">
-                                <div class="info-card p-3 h-100">
-                                    <div class="small text-secondary">Celular consultado</div>
-                                    <div class="fw-semibold">@Model.Celular</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <div class="info-card p-3 h-100">
-                                    <div class="small text-secondary">Fecha de corte</div>
-                                    <div class="fw-semibold">
-                                        @(Model.FechaCorte?.ToString("dd/MM/yyyy") ?? "No disponible")
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="border-top pt-4">
-                            <h2 class="h5">Notificación de servicio</h2>
-                            <p class="fw-semibold mb-1">@Model.Asunto</p>
-                            <p class="small text-secondary mb-1">De: @Model.Remitente</p>
-                            @if (Model.Recibido is not null)
-                            {
-                                <p class="small text-secondary mb-3">
-                                    Recibida el @Model.Recibido.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                                </p>
-                            }
-                            <div class="email-body mb-4" aria-label="Contenido del correo">
-                                <iframe class="w-100 border-0" style="min-height: 42rem;" title="Contenido original del correo"
-                                        sandbox referrerpolicy="no-referrer" srcdoc="@Model.HtmlBody"></iframe>
-                            </div>
-                        </div>
-
-                        <div class="reference-card p-3 p-md-4 text-center">
-                            <label for="supportReference" class="form-label text-uppercase small fw-semibold text-primary mb-2">Código o enlace de soporte</label>
-                            <div class="input-group">
-                                <input id="supportReference" class="form-control reference-value" value="@Model.Referencia" readonly />
-                                <button type="button" class="btn btn-primary" id="copyReferenceButton">Copiar</button>
-                            </div>
-                            <div id="copyFeedback" class="small text-success mt-2" role="status" aria-live="polite"></div>
-                        </div>
-
-                        <div class="d-flex flex-column flex-sm-row gap-2 mt-4">
-                            <a asp-action="VerCodigo" class="btn btn-primary flex-grow-1">Nueva consulta</a>
-                            <a asp-action="Index" class="btn btn-outline-secondary">Volver al inicio</a>
-                        </div>
-                    </div>
-                </section>
-            </div>
+    <div class="container result-visual-container">
+        <div class="result-heading" data-parallax="0.13">
+            <span class="login-kicker"><span class="live-dot"></span> KEYDD STRAIMING</span>
+            <h1>Tu acceso está<br /><span>listo para disfrutar.</span></h1>
+            <p>Esta es la información más reciente encontrada para tu cuenta.</p>
         </div>
+
+        <div class="floating-platform-icons result-icons" aria-hidden="true" data-parallax="0.24">
+            <span class="platform-icon platform-icon-netflix icon-pos-one">N</span>
+            <span class="platform-icon platform-icon-disney icon-pos-two">D<span>+</span></span>
+            <span class="platform-icon platform-icon-prime icon-pos-three">▶</span>
+            <span class="platform-icon platform-icon-max icon-pos-four">M</span>
+            <span class="platform-icon platform-icon-dgo icon-pos-five">D</span>
+            <span class="platform-icon platform-icon-crunchy icon-pos-six">C</span>
+            <span class="platform-icon platform-icon-movistar icon-pos-seven">✦</span>
+        </div>
+
+        <section class="result-glass-card" data-parallax="0.05">
+            <header class="result-visual-header">
+                <div class="result-success-icon" aria-hidden="true">✓</div>
+                <div>
+                    <span class="eyebrow result-eyebrow">Resumen del servicio</span>
+                    <h2>Consulta completada</h2>
+                    <p>Información de tu suscripción y notificación recibida.</p>
+                </div>
+                <span class="badge rounded-pill @estadoClase result-status">@Model.EstadoSuscripcion</span>
+            </header>
+
+            <div class="result-glass-body">
+                <div class="result-data-grid">
+                    <div class="result-data-card"><span>Celular consultado</span><strong>@Model.Celular</strong></div>
+                    <div class="result-data-card"><span>Fecha de corte</span><strong>@(Model.FechaCorte?.ToString("dd/MM/yyyy") ?? "No disponible")</strong></div>
+                </div>
+
+                <div class="result-notification">
+                    <div class="result-section-title"><span class="result-section-icon">✉</span><div><span class="eyebrow result-eyebrow">Notificación de servicio</span><h3>@Model.Asunto</h3></div></div>
+                    <p class="result-meta">De: @Model.Remitente</p>
+                    @if (Model.Recibido is not null)
+                    {
+                        <p class="result-meta">Recibida el @Model.Recibido.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                    }
+                    <div class="email-body result-email-body" aria-label="Contenido del correo">
+                        <iframe class="w-100 border-0" title="Contenido original del correo" sandbox referrerpolicy="no-referrer" srcdoc="@Model.HtmlBody"></iframe>
+                    </div>
+                </div>
+
+                <div class="reference-card result-reference-card">
+                    <label for="supportReference" class="result-reference-label">Código o enlace de soporte</label>
+                    <div class="input-group">
+                        <input id="supportReference" class="form-control reference-value" value="@Model.Referencia" readonly />
+                        <button type="button" class="btn login-submit result-copy-button" id="copyReferenceButton">Copiar</button>
+                    </div>
+                    <div id="copyFeedback" class="result-copy-feedback" role="status" aria-live="polite"></div>
+                </div>
+
+                <div class="result-actions">
+                    <a asp-action="VerCodigo" class="btn login-submit">Nueva consulta <span class="submit-arrow" aria-hidden="true">→</span></a>
+                    <a asp-action="Index" class="btn result-back-button">Volver al inicio</a>
+                </div>
+            </div>
+            <footer class="service-card-footer"><span class="shield-icon" aria-hidden="true">✦</span> Experiencia segura con KEYDD STRAIMING</footer>
+        </section>
     </div>
 </main>
 

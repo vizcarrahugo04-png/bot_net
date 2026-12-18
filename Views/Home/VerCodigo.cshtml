@@ -3,49 +3,68 @@
     ViewData["Title"] = "Consultar notificación";
 }
 
-<main class="service-page py-4 py-md-5">
-    <div class="row justify-content-center">
-        <div class="col-12 col-lg-8">
-            <section class="service-card card border-0 shadow-sm">
-                <div class="card-body p-4 p-md-5">
-                    @if (ViewData["AvisoRenovacion"] is string aviso && !string.IsNullOrWhiteSpace(aviso))
-                    {
-                        <div class="alert alert-warning" role="alert">@aviso</div>
-                    }
+<main class="service-visual-page" data-parallax-scene>
+    <div class="service-ambient" aria-hidden="true">
+        <span class="ambient-orb ambient-orb-one"></span>
+        <span class="ambient-orb ambient-orb-two"></span>
+        <span class="water-drop water-drop-one"></span>
+        <span class="water-drop water-drop-two"></span>
+    </div>
 
-                    <div class="d-flex align-items-start gap-3 mb-4">
-                        <div class="service-icon bg-primary-subtle text-primary" aria-hidden="true">✉</div>
-                        <div>
-                            <span class="eyebrow text-primary">Centro de soporte</span>
-                            <h1 class="h2 mb-2">Consultar notificación</h1>
-                            <p class="text-secondary mb-0">Busca el último mensaje dirigido al correo de tu cuenta.</p>
-                        </div>
-                    </div>
-
-                    @if (ViewData["Mensaje"] is string mensaje)
-                    {
-                        <div class="alert alert-info d-flex gap-2 align-items-center" role="alert">
-                            <span aria-hidden="true">ⓘ</span>
-                            <span>@mensaje</span>
-                        </div>
-                    }
-
-                    <form action="/Consultar" method="post" class="mt-4">
-                        @Html.AntiForgeryToken()
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-                        <div class="mb-3">
-                            <label asp-for="Correo" class="form-label fw-semibold">Correo electrónico</label>
-                            <input asp-for="Correo" class="form-control form-control-lg" autocomplete="email" placeholder="cuentaNetflix@gmail.com" />
-                            <div class="form-text">Se buscarán mensajes dirigidos a este correo.</div>
-                            <span asp-validation-for="Correo" class="text-danger"></span>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-lg w-100">
-                            <span aria-hidden="true">⌕</span> Consultar
-                        </button>
-                    </form>
-                </div>
-            </section>
+    <div class="container service-visual-container">
+        <div class="service-heading" data-parallax="0.16">
+            <span class="login-kicker"><span class="live-dot"></span> KEYDD STRAIMING</span>
+            <h1>Tu entretenimiento<br /><span>no se detiene.</span></h1>
+            <p>Encuentra la última notificación asociada a tu cuenta.</p>
         </div>
+
+        <div class="floating-platform-icons" aria-hidden="true" data-parallax="0.28">
+            <span class="platform-icon platform-icon-netflix icon-pos-one">N</span>
+            <span class="platform-icon platform-icon-disney icon-pos-two">D<span>+</span></span>
+            <span class="platform-icon platform-icon-prime icon-pos-three">▶</span>
+            <span class="platform-icon platform-icon-max icon-pos-four">M</span>
+            <span class="platform-icon platform-icon-dgo icon-pos-five">D</span>
+            <span class="platform-icon platform-icon-crunchy icon-pos-six">C</span>
+            <span class="platform-icon platform-icon-movistar icon-pos-seven">✦</span>
+        </div>
+
+        <section class="service-glass-card" data-parallax="0.06">
+            <div class="service-glass-card-body">
+                <div class="service-icon-orb" aria-hidden="true"><span>✉</span></div>
+                <span class="eyebrow service-eyebrow">Centro de soporte</span>
+                <h2 class="service-title">Consultar notificación</h2>
+                <p class="service-subtitle">Busca el último mensaje dirigido al correo de tu cuenta.</p>
+
+                @if (ViewData["AvisoRenovacion"] is string aviso && !string.IsNullOrWhiteSpace(aviso))
+                {
+                    <div class="alert service-alert service-alert-warning" role="alert">@aviso</div>
+                }
+
+                @if (ViewData["Mensaje"] is string mensaje)
+                {
+                    <div class="alert service-alert service-alert-info" role="alert">
+                        <span aria-hidden="true">ⓘ</span>
+                        <span>@mensaje</span>
+                    </div>
+                }
+
+                <form action="/Consultar" method="post" class="service-form">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert service-alert service-alert-danger" role="alert"></div>
+                    <label asp-for="Correo" class="service-label">Correo electrónico</label>
+                    <div class="service-input-wrap">
+                        <span class="service-input-icon" aria-hidden="true">@@</span>
+                        <input asp-for="Correo" class="form-control service-input" autocomplete="email" placeholder="cuenta@ejemplo.com" />
+                    </div>
+                    <div class="service-help">Se buscarán mensajes dirigidos a este correo.</div>
+                    <span asp-validation-for="Correo" class="text-danger d-block"></span>
+                    <button type="submit" class="btn login-submit service-submit w-100">
+                        <span>Buscar notificación</span><span class="submit-arrow" aria-hidden="true">→</span>
+                    </button>
+                </form>
+            </div>
+            <div class="service-card-footer"><span class="shield-icon" aria-hidden="true">✦</span> Consulta protegida por KEYDD STRAIMING</div>
+        </section>
     </div>
 </main>
 

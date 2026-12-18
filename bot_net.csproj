@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include=".github\copilot-instructions.md" />
     <None Include=".github\upgrades\scenarios\dotnet-version-upgrade\plan.md" />
     <None Include=".github\upgrades\scenarios\dotnet-version-upgrade\scenario-instructions.md" />
     <None Include=".github\upgrades\scenarios\dotnet-version-upgrade\tasks.md" />

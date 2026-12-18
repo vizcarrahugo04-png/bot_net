@@ -3,67 +3,73 @@
     ViewData["Title"] = "Acceso";
 }
 
-<style>
-    .login-page {
-        min-height: 78vh;
-        background: radial-gradient(circle at top right, #dbeafe 0, transparent 34%),
-                    linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-    }
+<main class="login-page" data-parallax-scene>
+    <div class="login-ambient" aria-hidden="true">
+        <span class="ambient-orb ambient-orb-one"></span>
+        <span class="ambient-orb ambient-orb-two"></span>
+        <span class="ambient-orb ambient-orb-three"></span>
+        <span class="water-drop water-drop-one"></span>
+        <span class="water-drop water-drop-two"></span>
+        <span class="water-drop water-drop-three"></span>
+        <span class="water-drop water-drop-four"></span>
+    </div>
 
-    .login-card {
-        max-width: 480px;
-        border-radius: 1.5rem;
-    }
+    <div class="container login-container">
+        <div class="login-hero-copy" data-parallax="0.16">
+            <span class="login-kicker"><span class="live-dot"></span> Tu entretenimiento, en un solo lugar</span>
+            <h1 class="login-title">Disfruta. <span>Conecta.</span> Repite.</h1>
+            <p class="login-description">Verifica tu membresía y accede al soporte de tus plataformas favoritas.</p>
+        </div>
 
-    .login-brand {
-        width: 3.5rem;
-        height: 3.5rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 1rem;
-        background: linear-gradient(135deg, #2563eb, #4f46e5);
-        color: #fff;
-        font-size: 1.5rem;
-        font-weight: 700;
-    }
-</style>
+        <div class="streaming-stage" aria-hidden="true" data-parallax="0.28">
+            <div class="platform-card platform-netflix"><strong>NETFLIX</strong><small>series &amp; películas</small></div>
+            <div class="platform-card platform-disney"><strong>Disney+</strong><small>historias que brillan</small></div>
+            <div class="platform-card platform-prime"><strong>prime video</strong><small>mira lo que quieras</small></div>
+            <div class="platform-card platform-max"><strong>max</strong><small>the one to watch</small></div>
+            <div class="platform-card platform-dgo"><strong>DGO</strong><small>vive tus canales</small></div>
+            <div class="platform-card platform-crunchy"><strong>crunchyroll</strong><small>anime para todos</small></div>
+            <div class="platform-card platform-movistar"><strong>movistar</strong><small>entretenimiento en vivo</small></div>
+            <div class="stage-ring stage-ring-one"></div>
+            <div class="stage-ring stage-ring-two"></div>
+        </div>
 
-<main class="login-page d-flex align-items-center py-5">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-12">
-                <section class="card login-card border-0 shadow mx-auto overflow-hidden">
-                    <div class="card-body p-4 p-md-5">
-                        <div class="text-center mb-4">
-                            <span class="login-brand mb-3" aria-hidden="true">B</span>
-                            <h1 class="h3 mb-2">Acceso al servicio</h1>
-                            <p class="text-secondary mb-0">Verifica tu membresía para continuar.</p>
-                        </div>
+        <section class="login-card" data-parallax="0.06">
+            <div class="login-card-glow" aria-hidden="true"></div>
+            <div class="login-card-body">
+                <div class="login-brand" aria-hidden="true"><span>B</span></div>
+                <div class="text-center mb-4">
+                    <span class="eyebrow login-eyebrow">Acceso privado</span>
+                    <h2 class="login-card-title">Entra a tu experiencia</h2>
+                    <p class="login-card-subtitle">Verifica tu membresía para continuar.</p>
+                </div>
 
-                        @if (ViewBag.Msg is string message && !string.IsNullOrWhiteSpace(message))
-                        {
-                            <div class="alert alert-danger rounded-3" role="alert">@message</div>
-                        }
+                @if (ViewBag.Msg is string message && !string.IsNullOrWhiteSpace(message))
+                {
+                    <div class="alert alert-danger login-alert" role="alert">@message</div>
+                }
 
-                        <form asp-controller="Home" asp-action="Verificar" method="post">
-                            @Html.AntiForgeryToken()
-                            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-                            <label for="celular" class="form-label fw-semibold">Número de celular</label>
-                            <div class="input-group input-group-lg mb-2">
-                                <span class="input-group-text bg-light" aria-hidden="true">＋</span>
-                                <input type="text" name="celular" id="celular" class="form-control" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="987654321" value="@Model?.Celular" required />
-                            </div>
-                            <div class="form-text mb-3">Introduce el numero que compraste la cuenta.</div>
-                            <span asp-validation-for="Celular" class="text-danger d-block"></span>
-                            <button type="submit" class="btn btn-primary btn-lg w-100 rounded-3 mt-2">Continuar</button>
-                        </form>
+                <form asp-controller="Home" asp-action="Verificar" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <label for="celular" class="login-label">Número de celular</label>
+                    <div class="login-input-wrap">
+                        <span class="login-input-prefix" aria-hidden="true">＋</span>
+                        <input type="text" name="celular" id="celular" class="form-control login-input" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="987 654 321" value="@Model?.Celular" required />
+                        <span class="input-shine" aria-hidden="true"></span>
                     </div>
-                    <div class="card-footer bg-light border-0 text-center small text-secondary py-3">
-                        Acceso seguro para clientes autorizados
-                    </div>
-                </section>
+                    <div class="login-help">Introduce el número con el que compraste la cuenta.</div>
+                    <span asp-validation-for="Celular" class="text-danger d-block"></span>
+                    <button type="submit" class="btn login-submit w-100 mt-3">
+                        <span>Verificar acceso</span>
+                        <span class="submit-arrow" aria-hidden="true">→</span>
+                    </button>
+                </form>
             </div>
+            <div class="login-card-footer"><span class="shield-icon" aria-hidden="true">✦</span> Acceso seguro para clientes autorizados</div>
+        </section>
+
+        <div class="platform-marquee" aria-label="Plataformas disponibles">
+            <span>NETFLIX</span><span>DISNEY+</span><span>PRIME VIDEO</span><span>MAX</span><span>DGO</span><span>CRUNCHYROLL</span><span>MOVISTAR</span>
         </div>
     </div>
 </main>
